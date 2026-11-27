@@ -149,3 +149,10 @@ faixa de Android TV.
   limite de 300 caracteres; recrutamento pela Testers Community + testes próprios;
   facilidade "nem difícil nem fácil"; instalações 0–10 mil. Resposta do Google por
   e-mail em até ~7 dias. Se recusar, são mais 14 dias de teste fechado (como o Folder).
+- **2026-11-27: acesso à produção concedido; primeira versão de produção enviada.**
+  Mesmos pacotes do teste fechado (4728451 + 4728452), nome "0.1.0 (66cdac5) —
+  Avaliar, Emby, gravações TS", notas copiadas da versão do teste fechado,
+  lançamento completo (100%). Países: os 177 disponíveis + "resto do mundo".
+  Publicação gerenciada desligada → sai sozinha quando o Google aprovar (até ~7 dias).
+  Pendente no console: faixa "Declare seu status de comerciante" (DSA/UE) — decisão
+  do usuário.
