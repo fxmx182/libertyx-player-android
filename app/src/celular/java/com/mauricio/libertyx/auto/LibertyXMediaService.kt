@@ -80,6 +80,9 @@ class LibertyXMediaService : MediaBrowserServiceCompat() {
     private var focoPedido: AudioFocusRequest? = null
     private var temFoco = false
 
+    /** Calado por pouco tempo (ligação, aviso do GPS): volta sozinho, se ninguém pausou. */
+    private var retomarAoVoltarAVez = false
+
     /** O que a notificação mostra agora, para só republicar quando mudar. */
     private var notificacaoAtual: Pair<Boolean, String>? = null
 
@@ -346,6 +349,7 @@ class LibertyXMediaService : MediaBrowserServiceCompat() {
         }
 
         override fun onPause() {
+            retomarAoVoltarAVez = false
             engine.pause()
             publicarEstado(PlaybackState.Paused)
         }
@@ -557,13 +561,15 @@ class LibertyXMediaService : MediaBrowserServiceCompat() {
                 largarFoco()
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                retomarAoVoltarAVez = engine.state == PlaybackState.Playing
                 engine.pause()
                 publicarEstado(PlaybackState.Paused)
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> engine.volume = 0.25f
             AudioManager.AUDIOFOCUS_GAIN -> {
                 engine.volume = 1f
-                if (engine.state == PlaybackState.Paused) {
+                if (retomarAoVoltarAVez && engine.state == PlaybackState.Paused) {
+                    retomarAoVoltarAVez = false
                     engine.play()
                     publicarEstado(PlaybackState.Playing)
                 }

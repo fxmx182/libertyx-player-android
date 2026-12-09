@@ -237,7 +237,7 @@ class PlayerActivity : Activity() {
 
         // Vídeo HDR numa tela HDR vai direto para a tela, com o HDR junto (ver Hdr).
         superficieDireta = isTv || (Hdr.telaMostra(this) && Hdr.ehHdr(this, atual))
-        engine = VlcEngine(this, superficieDireta)
+        engine = VlcEngine(this, superficieDireta).apply { cuidarDoFoco = true }
         engine.attach(ui.videoLayout)
 
         bindControls()
@@ -2313,7 +2313,7 @@ class PlayerActivity : Activity() {
         val atraso = engine.subtitleDelay
         val mudo = engine.isMuted
         engine.teardown()
-        engine = VlcEngine(this, superficieDireta)
+        engine = VlcEngine(this, superficieDireta).apply { cuidarDoFoco = true }
         engine.attach(ui.videoLayout)
         bindEngine()
         engine.load(alvo, instante).onFailure {

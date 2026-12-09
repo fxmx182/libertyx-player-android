@@ -1,6 +1,7 @@
 package com.mauricio.libertyx.player
 
 import android.content.Context
+import android.media.AudioManager
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Handler
@@ -323,13 +324,13 @@ class VlcEngine(private val context: Context, private val superficieDireta: Bool
     var volume: Float = 1f
         set(value) {
             field = value.coerceIn(0f, 1f)
-            player.volume = (field * 100).toInt()
+            aplicarVolume()
         }
 
     var isMuted: Boolean = false
         set(value) {
             field = value
-            player.volume = if (value) 0 else (volume * 100).toInt()
+            aplicarVolume()
         }
 
     init {
@@ -481,13 +482,76 @@ class VlcEngine(private val context: Context, private val superficieDireta: Bool
     // MARK: - Transporte
 
     fun play() {
+        retomarAoVoltarAVez = false
+        // Negado (numa ligação, por exemplo): não toca por cima.
+        if (foco?.pedir() == false) {
+            pause()
+            return
+        }
+        aplicarVolume()
         player.play()
         if (state != PlaybackState.Playing) state = PlaybackState.Playing
     }
 
     fun pause() {
+        retomarAoVoltarAVez = false
         if (player.isPlaying) player.pause()
         state = PlaybackState.Paused
+        // Pausado não segura a vez: a música que o filme calou pode voltar.
+        foco?.largar()
+    }
+
+    // MARK: - Um som de cada vez
+
+    /**
+     * Pede o foco de áudio ao tocar e se cala quando outro som assume (ver
+     * [FocoDeAudio]). Ligado pelo player de vídeo; o serviço do carro cuida do
+     * próprio foco e deixa desligado.
+     */
+    var cuidarDoFoco: Boolean
+        get() = foco != null
+        set(ligar) {
+            if (ligar == (foco != null)) return
+            foco?.largar()
+            foco = if (ligar) FocoDeAudio(context, ::mudouAVez) else null
+        }
+
+    private var foco: FocoDeAudio? = null
+
+    /** Calado por pouco tempo (uma ligação, um aviso do GPS): volta sozinho. */
+    private var retomarAoVoltarAVez = false
+
+    /** Outro som pediu para baixarmos o volume, não para calar. */
+    private var abaixado = false
+
+    private fun aplicarVolume() {
+        val alvo = if (isMuted) 0f else if (abaixado) volume * 0.25f else volume
+        player.volume = (alvo * 100).toInt()
+    }
+
+    private fun mudouAVez(mudanca: Int) {
+        when (mudanca) {
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                // Outro app começou a tocar: o filme para e não volta sozinho.
+                abaixado = false
+                pause()
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                val tocava = state == PlaybackState.Playing
+                if (player.isPlaying) player.pause()
+                state = PlaybackState.Paused
+                retomarAoVoltarAVez = tocava
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                abaixado = true
+                aplicarVolume()
+            }
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                abaixado = false
+                aplicarVolume()
+                if (retomarAoVoltarAVez) play()
+            }
+        }
     }
 
     /**
@@ -830,6 +894,7 @@ class VlcEngine(private val context: Context, private val superficieDireta: Bool
         // app — era o que acontecia ao fechar o serviço de áudio.
         onStateChange = null
         onTimeUpdate = null
+        foco?.largar()
         runCatching { player.setEventListener(null) }
         fecharIndiceTs()
         noIndice { filaDoTs.shutdown() }
