@@ -59,8 +59,8 @@
     <string name="qc_explica">Sin escribir la contraseña: la app muestra un código y lo apruebas en un dispositivo ya conectado.</string>
     <string name="escolher_usuario">Elegir usuario</string>
     <string name="dock_titulo">Dock</string>
-    <string name="dock_explica">Caben 5 íconos: Inicio, Ajustes y 3 a tu elección. Un servidor en el dock se abre directamente.</string>
-    <string name="dock_explica_tv">Inicio y Ajustes siempre están en la barra. Añade hasta 3 más: un servidor se abre directamente.</string>
+    <string name="dock_explica">Caben 6 íconos: Inicio, Ajustes y 4 a tu elección. Un servidor en el dock se abre directamente.</string>
+    <string name="dock_explica_tv">Inicio y Ajustes siempre están en la barra. Añade hasta 4 más: un servidor se abre directamente.</string>
     <string name="local">Local</string>
     <plurals name="pg_n_temporadas">
         <item quantity="one">%d temporada</item>

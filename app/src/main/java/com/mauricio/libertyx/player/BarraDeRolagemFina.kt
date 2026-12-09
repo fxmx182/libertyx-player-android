@@ -1,6 +1,8 @@
 package com.mauricio.libertyx.player
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.widget.SeekBar
@@ -42,6 +44,42 @@ class BarraDeRolagemFina @JvmOverloads constructor(
     private var valor = 0f
 
     private val trilha: Float get() = (width - paddingLeft - paddingRight).toFloat()
+
+    /**
+     * Onde começa cada capítulo, de 0 a 1: risquinhos finos na trilha, como
+     * no app do Jellyfin. Mais altos que a trilha, para aparecer também sobre
+     * a parte já tocada; a bolinha passa por cima deles.
+     */
+    var marcas: List<Double> = emptyList()
+        set(valor) {
+            field = valor
+            invalidate()
+        }
+
+    private val tinta = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (marcas.isEmpty() || trilha <= 0) return
+        val dp = resources.displayMetrics.density
+        val meio = paddingTop + (height - paddingTop - paddingBottom) / 2f
+        val metade = 5.5f * dp
+        val largura = 2f * dp
+        for (fracao in marcas) {
+            val x = paddingLeft + trilha * fracao.toFloat()
+            tinta.color = 0x73000000
+            canvas.drawRect(x - largura / 2 - 0.75f * dp, meio - metade, x + largura / 2 + 0.75f * dp, meio + metade, tinta)
+            tinta.color = 0xEBFFFFFF.toInt()
+            canvas.drawRect(x - largura / 2, meio - metade, x + largura / 2, meio + metade, tinta)
+        }
+        // A bolinha de novo, por cima dos riscos — o SeekBar a desenha antes.
+        thumb?.let { bolinha ->
+            canvas.save()
+            canvas.translate((paddingLeft - thumbOffset).toFloat(), paddingTop.toFloat())
+            bolinha.draw(canvas)
+            canvas.restore()
+        }
+    }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!isEnabled) return false

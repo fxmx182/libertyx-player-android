@@ -17,6 +17,8 @@ import com.mauricio.libertyx.core.Device
 import com.mauricio.libertyx.core.EscolhaDeFaixas
 import com.mauricio.libertyx.core.MediaItem
 import com.mauricio.libertyx.core.MediaOrigin
+import com.mauricio.libertyx.core.RegistroDeErros
+import java.util.Locale
 import com.mauricio.libertyx.core.resumeKey
 import com.mauricio.libertyx.rede.ContasDeRede
 import com.mauricio.libertyx.smb.SmbBrowser
@@ -99,6 +101,7 @@ class VlcEngine(private val context: Context, private val superficieDireta: Bool
         private set(value) {
             if (field == value) return
             field = value
+            RegistroDeErros.anotar("VLC estado: ${nomeDoEstado(value)} (tempo ${"%.1f".format(Locale.ROOT, currentTime.coerceAtLeast(0.0))} s)")
             onStateChange?.invoke(value)
         }
 
@@ -308,7 +311,10 @@ class VlcEngine(private val context: Context, private val superficieDireta: Bool
 
     var rate: Float
         get() = player.rate
-        set(value) { player.rate = value }
+        set(value) {
+            if (value != player.rate) RegistroDeErros.anotar("velocidade: ${player.rate}× → $value×")
+            player.rate = value
+        }
 
     /**
      * O atraso da legenda, em segundos: positivo faz a fala escrita aparecer
@@ -379,6 +385,7 @@ class VlcEngine(private val context: Context, private val superficieDireta: Bool
      *   a opção garante o ponto — é o que a passagem para o áudio precisa.
      */
     fun load(item: MediaItem, inicio: Double? = null): Result<Unit> = runCatching {
+        RegistroDeErros.anotar("carregar: ${tipoDaOrigem(item.origin)} · ${item.title}" + (inicio?.let { " a partir de %.1f s".format(Locale.ROOT, it) } ?: ""))
         state = PlaybackState.Loading
         // Trocar de vídeo com o anterior tocando: sem parar antes, o VLC troca
         // a mídia por baixo do laço de leitura e a imagem do arquivo velho
@@ -426,7 +433,21 @@ class VlcEngine(private val context: Context, private val superficieDireta: Bool
         media.release()
         state = PlaybackState.Ready
     }.onFailure {
+        RegistroDeErros.problema("carregar falhou: ${it.message ?: it.javaClass.simpleName}")
         state = PlaybackState.Failed(it.message ?: Textos.get(R.string.erro_abrir_arquivo))
+    }
+
+    private fun nomeDoEstado(estado: PlaybackState) = when (estado) {
+        is PlaybackState.Failed -> "falhou (${estado.message})"
+        else -> estado.javaClass.simpleName.lowercase(Locale.ROOT)
+    }
+
+    private fun tipoDaOrigem(origem: MediaOrigin) = when (origem) {
+        is MediaOrigin.Local -> "aparelho"
+        is MediaOrigin.Remote -> "link"
+        is MediaOrigin.Smb -> "SMB"
+        is MediaOrigin.WebDav -> "WebDAV"
+        is MediaOrigin.Midia -> "Jellyfin/Emby"
     }
 
     private fun mediaForLocal(uri: Uri): Media {
@@ -566,6 +587,7 @@ class VlcEngine(private val context: Context, private val superficieDireta: Bool
     fun seek(time: Double, precise: Boolean = true) {
         if (duration <= 0) return
         val alvo = time.coerceIn(0.0, duration)
+        RegistroDeErros.anotar("buscar: %.1f s → %.1f s (duração %.0f s)".format(Locale.ROOT, currentTime, alvo, duration))
         irPara(alvo, precise)
         marcarBusca(alvo)
         onTimeUpdate?.invoke(alvo)
@@ -620,6 +642,7 @@ class VlcEngine(private val context: Context, private val superficieDireta: Bool
         val alvo = alvoDaRolagem ?: return
         alvoDaRolagem = null
         lastScrubApplied = System.currentTimeMillis()
+        RegistroDeErros.anotar("buscar (barra): → %.1f s (duração %.0f s)".format(Locale.ROOT, alvo, duration))
         irPara(alvo, precise)
         marcarBusca(alvo)
         onTimeUpdate?.invoke(alvo)

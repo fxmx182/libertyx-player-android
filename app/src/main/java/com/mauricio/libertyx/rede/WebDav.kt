@@ -103,6 +103,18 @@ class WebDav(private val conta: ContaDeRede, private val senha: String?) {
         return base.buildUpon().encodedAuthority(acesso + "@" + base.encodedAuthority).build()
     }
 
+    /**
+     * Um pedido de leitura a partir de um ponto do arquivo, como o player lê
+     * ao tocar — é por ele que o teste de velocidade mede a banda.
+     */
+    fun pedidoDeLeitura(caminho: String, desde: Long): Request? {
+        val url = url(caminho, pasta = false) ?: return null
+        return Request.Builder().url(url.toString())
+            .header("Range", "bytes=$desde-")
+            .apply { autorizacao?.let { header("Authorization", it) } }
+            .build()
+    }
+
     private val autorizacao: String?
         get() {
             if (conta.usuario.isEmpty()) return null

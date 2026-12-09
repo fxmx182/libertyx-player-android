@@ -59,6 +59,8 @@ class ServidorDeMidia(private val conta: ContaDeRede, private val token: String?
         val ultimaVez: Long? = null,
         /** O coração do app do Jellyfin. */
         val favorito: Boolean = false,
+        /** A pasta (ou temporada) onde o item está. */
+        val paiId: String? = null,
     ) {
         /**
          * Episódio com o número na frente, filme com o ano: é como se acha o
@@ -157,6 +159,48 @@ class ServidorDeMidia(private val conta: ContaDeRede, private val token: String?
         val consulta = mutableListOf("UserId" to usuarioId, "Fields" to "DateCreated")
         episodio.temporadaId?.let { consulta += "SeasonId" to it }
         return lista(pedir("/Shows/$serie/Episodes", consulta)).filter { it.ehVideo }.ifEmpty { listOf(episodio) }
+    }
+
+    /**
+     * O vídeo seguinte na ordem da série — passa para a temporada seguinte e
+     * não depende do que já foi visto. É o "próximo" do player quando a fila
+     * acaba (ela traz só a temporada, ou só o episódio aberto pelo Continuar).
+     * Numa biblioteca de pastas, o vizinho na mesma pasta. `null` para filme
+     * ou no último.
+     */
+    suspend fun episodioSeguinte(itemId: String): Item? {
+        val atual = lista(JSONArray().put(pedir("/Users/$usuarioId/Items/$itemId"))).firstOrNull() ?: return null
+        val serie = atual.serieId ?: return seguinteNaPasta(atual)
+        // A lista começa no próprio episódio: dois itens bastam.
+        val episodios = lista(
+            pedir(
+                "/Shows/$serie/Episodes",
+                listOf(
+                    "UserId" to usuarioId, "StartItemId" to itemId, "Limit" to "2",
+                    "Fields" to "DateCreated", "EnableUserData" to "true",
+                ),
+            )
+        ).filter { it.ehVideo }
+        val posicao = episodios.indexOfFirst { it.id == itemId }.takeIf { it >= 0 } ?: return null
+        return episodios.getOrNull(posicao + 1)
+    }
+
+    /**
+     * Biblioteca de pastas ("Vídeos caseiros", "Mista"): o servidor não monta
+     * série, e o vídeo vem como `Video`, sem `SeriesId`. O seguinte é o vizinho
+     * na mesma pasta, na ordem em que as pastas do app mostram.
+     */
+    private suspend fun seguinteNaPasta(atual: Item): Item? {
+        val pai = atual.paiId ?: return null
+        if (!atual.ehVideo) return null
+        val videos = lista(
+            pedir(
+                "/Users/$usuarioId/Items",
+                listOf("ParentId" to pai, "Fields" to "DateCreated", "SortBy" to "ParentIndexNumber,IndexNumber,SortName"),
+            )
+        ).filter { it.ehVideo }
+        val posicao = videos.indexOfFirst { it.id == atual.id }.takeIf { it >= 0 } ?: return null
+        return videos.getOrNull(posicao + 1)
     }
 
     /**
@@ -480,6 +524,20 @@ class ServidorDeMidia(private val conta: ContaDeRede, private val token: String?
         }.filter { it.fim > it.inicio }
     }.getOrDefault(emptyList())
 
+    /** Um capítulo do arquivo: onde começa e o nome que ele traz. */
+    data class Capitulo(val inicio: Double, val nome: String)
+
+    /** Os capítulos do vídeo — os risquinhos da barra — e a duração, que fecha o último. */
+    suspend fun capitulos(id: String): Pair<List<Capitulo>, Double> = runCatching {
+        val json = pedir("/Users/$usuarioId/Items/$id", listOf("Fields" to "Chapters"))
+        val duracao = json.optLong("RunTimeTicks", 0) / TICKS
+        val marcas = json.optJSONArray("Chapters") ?: JSONArray()
+        val lista = (0 until marcas.length()).mapNotNull { marcas.optJSONObject(it) }.map {
+            Capitulo(it.optLong("StartPositionTicks", 0) / TICKS, it.optString("Name"))
+        }.sortedBy { it.inicio }
+        lista to duracao
+    }.getOrDefault(emptyList<Capitulo>() to 0.0)
+
     // MARK: Conversão
 
     /**
@@ -605,6 +663,27 @@ class ServidorDeMidia(private val conta: ContaDeRede, private val token: String?
     private fun fonteNaConsulta(id: String): List<Pair<String, String>> =
         if (conta.tipo == ContaDeRede.Tipo.EMBY) emptyList() else listOf("MediaSourceId" to id)
 
+    // MARK: Teste de velocidade
+
+    /**
+     * Bytes ao acaso que o próprio servidor manda para medir a banda — o
+     * mesmo pedido que os apps oficiais fazem para escolher a qualidade. O
+     * Jellyfin aceita até 100 MB por pedido.
+     */
+    fun urlDoTesteDeBanda(bytes: Int): Uri? =
+        url("/Playback/BitrateTest", listOf("Size" to "$bytes") + chaveNaConsulta)
+
+    /**
+     * Um vídeo qualquer da biblioteca, para ler o arquivo original quando o
+     * servidor não tem o teste de banda.
+     */
+    suspend fun videoParaTeste(): Item? = lista(
+        pedir(
+            "/Users/$usuarioId/Items",
+            listOf("Recursive" to "true", "IncludeItemTypes" to "Movie,Episode", "SortBy" to "Random", "Limit" to "1"),
+        )
+    ).firstOrNull()
+
     /** O Jellyfin novo lê `ApiKey`; o Emby, `api_key`. Os dois servem aos dois. */
     private val chaveNaConsulta: List<Pair<String, String>>
         get() = token?.let { listOf("ApiKey" to it, "api_key" to it) }.orEmpty()
@@ -700,6 +779,7 @@ class ServidorDeMidia(private val conta: ContaDeRede, private val token: String?
                 naoVistos = usuario?.optInt("UnplayedItemCount", 0)?.takeIf { it > 0 },
                 ultimaVez = usuario?.optString("LastPlayedDate")?.let(::data),
                 favorito = usuario?.optBoolean("IsFavorite") == true,
+                paiId = o.optString("ParentId").ifEmpty { null },
             )
         }
         lembrarOndeParou(lidos)
@@ -728,6 +808,35 @@ class ServidorDeMidia(private val conta: ContaDeRede, private val token: String?
     private fun dataComFuso(texto: String): Long? = data(texto)
 
     companion object {
+        private val TIPOS_DE_CAPITULO = listOf(
+            "Intro" to Regex("""(?i)\b(op|opening|intro|introduction|abertura|apertura|theme song|title sequence)\b"""),
+            "Outro" to Regex("""(?i)\b(ed|ending|credits?|end credits|cr[ée]ditos|outro|encerramento)\b"""),
+            "Preview" to Regex("""(?i)\b(preview|next episode|next time|pr[ée]via|trailer)\b"""),
+            "Recap" to Regex("""(?i)\b(recap|previously|resumo|anteriormente)\b"""),
+        )
+        private val FIM_DA_PREVIA = Regex("""(?i)\bpreview end\b""")
+
+        /**
+         * Os trechos que dá para pular, pelo nome dos capítulos: "Opening",
+         * "OP", "Credits", "Ending", "Preview"… É o que o servidor faria com
+         * um plugin de marcações; sem ele, o nome que o próprio arquivo dá ao
+         * capítulo já diz o que é. Capítulo genérico ("Chapter 3") não vira nada.
+         */
+        fun segmentosDosCapitulos(capitulos: List<Capitulo>, duracao: Double): List<Segmento> {
+            if (duracao <= 0) return emptyList()
+            return capitulos.mapIndexedNotNull { i, capitulo ->
+                // "Preview End": é onde a prévia acaba, não uma prévia.
+                if (FIM_DA_PREVIA.containsMatchIn(capitulo.nome)) return@mapIndexedNotNull null
+                val tipo = TIPOS_DE_CAPITULO.firstOrNull { it.second.containsMatchIn(capitulo.nome) }?.first
+                    ?: return@mapIndexedNotNull null
+                val fim = capitulos.getOrNull(i + 1)?.inicio ?: duracao
+                val tamanho = fim - capitulo.inicio
+                // Um "capítulo" de metade do vídeo não é abertura nem crédito.
+                if (tamanho < 5 || tamanho > maxOf(240.0, duracao * 0.25)) return@mapIndexedNotNull null
+                Segmento(tipo, capitulo.inicio, fim)
+            }
+        }
+
         /** O servidor conta o tempo em décimos de microssegundo. */
         private const val TICKS = 10_000_000.0
 

@@ -59,8 +59,8 @@
     <string name="qc_explica">No password needed: the app shows a code, and you approve it on a device that is already signed in.</string>
     <string name="escolher_usuario">Choose user</string>
     <string name="dock_titulo">Dock</string>
-    <string name="dock_explica">The dock fits 5 icons: Home, Settings and 3 of your choice. A server in the dock opens straight into it.</string>
-    <string name="dock_explica_tv">Home and Settings are always in the bar. Add up to 3 more — a server opens straight into it.</string>
+    <string name="dock_explica">The dock fits 6 icons: Home, Settings and 4 of your choice. A server in the dock opens straight into it.</string>
+    <string name="dock_explica_tv">Home and Settings are always in the bar. Add up to 4 more — a server opens straight into it.</string>
     <string name="local">Local</string>
     <plurals name="pg_n_temporadas">
         <item quantity="one">%d season</item>

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ajustes: Registro de erros e Teste de velocidade (os mesmos do iPhone). -->
+<resources>
+    <string name="registro_de_erros">Error log</string>
+    <string name="registro_sub">To copy and send to support</string>
+    <string name="registro_explica">If something went wrong, tap Copy and paste the message into the support chat. Passwords never appear here.</string>
+    <string name="registro_vazio">Nothing logged yet.</string>
+    <string name="registro_logcat">VLC and system warnings in this session</string>
+    <string name="copiar">Copy</string>
+    <string name="copiado">Copied</string>
+    <string name="vel_titulo">Speed test</string>
+    <string name="vel_sub_ajustes">Bandwidth to each server</string>
+    <string name="vel_subtitulo">How much each server delivers to this device</string>
+    <string name="vel_ainda_nao">Not measured yet</string>
+    <string name="vel_leitura_falhou">The read failed: %1$s</string>
+    <string name="vel_vazio_titulo">No servers to measure</string>
+    <string name="vel_vazio_texto">Add an SMB, Jellyfin, Emby or WebDAV server in Settings and come back here.</string>
+    <string name="vel_voando">Flying</string>
+    <string name="vel_excelente">Excellent</string>
+    <string name="vel_muito_boa">Very good</string>
+    <string name="vel_boa">Good</string>
+    <string name="vel_razoavel">Fair</string>
+    <string name="vel_fraca">Weak</string>
+    <string name="vel_veredito_qualquer">Plays anything with room to spare, even 4K remux.</string>
+    <string name="vel_veredito_4k">Plays 4K. A heavy 4K remux may stutter at its peaks.</string>
+    <string name="vel_veredito_1080">Plays 1080p with room to spare; 4K may stop to load.</string>
+    <string name="vel_veredito_720">Plays 720p. A high-bitrate 1080p may stop to load.</string>
+    <string name="vel_veredito_lenta">Too slow for video. Move closer to the router or use the 5 GHz network.</string>
+    <string name="vel_wifi">Wi-Fi</string>
+    <string name="vel_cabo">Cable</string>
+    <string name="vel_celular">Cellular</string>
+    <string name="vel_rede_de_casa">Home network</string>
+    <string name="vel_internet">Internet</string>
+    <string name="vel_medindo_resposta">Measuring response</string>
+    <string name="vel_procurando">Looking for something to read</string>
+    <string name="vel_lendo_do_servidor">Reading from the server</string>
+    <string name="vel_lendo">Reading %1$s</string>
+    <string name="vel_leu">Read %1$s from %2$s</string>
+    <string name="vel_na_fila">Queued</string>
+    <string name="vel_nao_deu">Couldn\'t measure</string>
+    <string name="vel_sem_arquivo">Couldn\'t find a file big enough to measure. The test needs a video of at least 16 MB on the server.</string>
+    <string name="vel_nada_a_tempo">The server didn\'t send anything in time.</string>
+    <string name="vel_sem_resposta">The server didn\'t answer. Is it on and on the same network?</string>
+    <string name="vel_parou_no_meio">The server stopped responding mid-read.</string>
+    <string name="vel_lenta_demais">Too slow to measure: under 4 Mb/s, too little for video.</string>
+    <string name="vel_smb_convidado">The speed test can\'t sign in as a guest on this server. Add it with a username and password to measure.</string>
+    <string name="vel_smb_sem_permissao">This user isn\'t allowed to read the large files on this server.</string>
+    <string name="vel_rodape">The test reads a real file, the same way the player reads while playing, and writes nothing to the server. On SMB and WebDAV it uses the largest file it finds; on Jellyfin and Emby, the server\'s own bandwidth test. Response is the round trip to the server: the lower it is, the faster videos open and seeks settle.</string>
+    <string name="vel_parar">Stop</string>
+    <string name="vel_testar">Test</string>
+    <string name="vel_testar_todos">Test all</string>
+    <string name="vel_pico">Peak</string>
+    <string name="vel_resposta">Response</string>
+    <string name="vel_variacao">Jitter</string>
+    <string name="vel_remux">4K remux</string>
+    <string name="vel_teste_do_servidor">the server\'s bandwidth test</string>
+    <plurals name="vel_quedas">
+        <item quantity="one">The read dropped once and was redone: video may stutter.</item>
+        <item quantity="other">The read dropped %d times and was redone: video may stutter.</item>
+    </plurals>
+</resources>

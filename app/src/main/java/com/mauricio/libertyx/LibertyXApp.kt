@@ -3,6 +3,7 @@ package com.mauricio.libertyx
 import android.app.Application
 import com.mauricio.libertyx.core.Loja
 import com.mauricio.libertyx.core.Pro
+import com.mauricio.libertyx.core.RegistroDeErros
 import com.mauricio.libertyx.core.Textos
 
 /**
@@ -23,6 +24,8 @@ import com.mauricio.libertyx.core.Textos
 class LibertyXApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        // Primeiro: uma falha logo na abertura também tem que ficar registrada.
+        RegistroDeErros.iniciar(this)
         Textos.app = this
         Pro.iniciar(this)
         Loja.iniciar(this)

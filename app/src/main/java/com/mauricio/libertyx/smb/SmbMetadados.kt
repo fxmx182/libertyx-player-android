@@ -82,6 +82,47 @@ object SmbMetadados {
         }
 
     /**
+     * Os maiores arquivos de um compartilhamento, para o teste de velocidade:
+     * desce pelas pastas até [prazo] (relógio de [System.currentTimeMillis])
+     * ou até achar um com [bastante] bytes. Do maior para o menor, só os com
+     * pelo menos [minimo]; vazio se não achou nenhum. Lança se nem a raiz do
+     * compartilhamento abriu (senha, permissão) — é o que a pessoa precisa
+     * saber.
+     */
+    fun maioresArquivos(
+        server: SmbServer,
+        senha: String?,
+        share: String,
+        minimo: Long,
+        bastante: Long,
+        prazo: Long,
+    ): List<Pair<String, Long>> = noDisco(server, senha, share) { disco ->
+        val achados = mutableListOf<Pair<String, Long>>()
+        val fila = ArrayDeque(listOf(""))
+        var listadas = 0
+        while (fila.isNotEmpty() && listadas < 40 && System.currentTimeMillis() < prazo) {
+            val pasta = fila.removeFirst()
+            listadas++
+            val itens = try {
+                disco.list(pasta)
+            } catch (e: Throwable) {
+                if (listadas == 1) throw e
+                continue
+            }
+            for (info in itens) {
+                val nome = info.fileName
+                if (nome == "." || nome == ".." || nome.startsWith(".")) continue
+                val caminho = if (pasta.isEmpty()) nome else "$pasta\\$nome"
+                val ehPasta = info.fileAttributes and 0x10L != 0L
+                if (ehPasta) fila.addLast(caminho)
+                else if (info.endOfFile >= minimo) achados += caminho.replace('\\', '/') to info.endOfFile
+            }
+            if (achados.any { it.second >= bastante }) break
+        }
+        achados.sortedByDescending { it.second }.take(6)
+    }
+
+    /**
      * Copia para [destino] os arquivos pequenos da pasta cujo nome passa em
      * [quais] — as legendas ao lado do vídeo. Como na listagem, quem toca é o
      * VLC; este cliente só traz o que ele não enxerga. Falhando, devolve vazio.

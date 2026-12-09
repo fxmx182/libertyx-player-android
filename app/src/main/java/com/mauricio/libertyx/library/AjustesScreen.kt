@@ -25,7 +25,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Email
@@ -107,7 +109,10 @@ fun AjustesScreen(onServidores: () -> Unit, onWebDav: () -> Unit, onGuia: (() ->
             item {
                 Grupo(stringResource(R.string.biblioteca)) {
                     Linha(Icons.Outlined.Dns, stringResource(R.string.servidores), stringResource(R.string.servidores_sub), onClick = onServidores)
-                    Linha(Icons.Outlined.Cloud, stringResource(R.string.webdav_nextcloud), stringResource(R.string.webdav_sub), ultima = true, onClick = onWebDav)
+                    Linha(Icons.Outlined.Cloud, stringResource(R.string.webdav_nextcloud), stringResource(R.string.webdav_sub), onClick = onWebDav)
+                    Linha(Icons.Outlined.Speed, stringResource(R.string.vel_titulo), stringResource(R.string.vel_sub_ajustes), ultima = true) {
+                        FerramentasActivity.velocidade(contexto)
+                    }
                 }
             }
             item {
@@ -128,8 +133,11 @@ fun AjustesScreen(onServidores: () -> Unit, onWebDav: () -> Unit, onGuia: (() ->
                         ProActivity.abrir(contexto)
                     }
                     if (onGuia != null) Linha(Icons.Outlined.HelpOutline, stringResource(R.string.ver_guia), onClick = onGuia)
-                    Linha(Icons.Outlined.Description, stringResource(R.string.licencas), ultima = true) {
+                    Linha(Icons.Outlined.Description, stringResource(R.string.licencas)) {
                         ProActivity.abrir(contexto, licencas = true)
+                    }
+                    Linha(Icons.Outlined.BugReport, stringResource(R.string.registro_de_erros), stringResource(R.string.registro_sub), ultima = true) {
+                        FerramentasActivity.registro(contexto)
                     }
                 }
             }

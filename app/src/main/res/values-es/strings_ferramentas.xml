@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ajustes: Registro de erros e Teste de velocidade (os mesmos do iPhone). -->
+<resources>
+    <string name="registro_de_erros">Registro de errores</string>
+    <string name="registro_sub">Para copiar y enviar a soporte</string>
+    <string name="registro_explica">Si algo salió mal, toca Copiar y pega el mensaje en la conversación de soporte. Las contraseñas no aparecen aquí.</string>
+    <string name="registro_vazio">Nada registrado todavía.</string>
+    <string name="registro_logcat">Avisos de VLC y del sistema en esta sesión</string>
+    <string name="copiar">Copiar</string>
+    <string name="copiado">Copiado</string>
+    <string name="vel_titulo">Prueba de velocidad</string>
+    <string name="vel_sub_ajustes">El ancho de banda hasta cada servidor</string>
+    <string name="vel_subtitulo">Cuánto entrega cada servidor a este dispositivo</string>
+    <string name="vel_ainda_nao">Aún sin medir</string>
+    <string name="vel_leitura_falhou">La lectura falló: %1$s</string>
+    <string name="vel_vazio_titulo">Ningún servidor para medir</string>
+    <string name="vel_vazio_texto">Agrega un servidor SMB, Jellyfin, Emby o WebDAV en Ajustes y vuelve aquí.</string>
+    <string name="vel_voando">Volando</string>
+    <string name="vel_excelente">Excelente</string>
+    <string name="vel_muito_boa">Muy buena</string>
+    <string name="vel_boa">Buena</string>
+    <string name="vel_razoavel">Regular</string>
+    <string name="vel_fraca">Débil</string>
+    <string name="vel_veredito_qualquer">Reproduce cualquier cosa con holgura, hasta remux 4K.</string>
+    <string name="vel_veredito_4k">Reproduce 4K. Un remux 4K pesado puede trabarse en los picos.</string>
+    <string name="vel_veredito_1080">Reproduce 1080p con holgura; 4K puede detenerse a cargar.</string>
+    <string name="vel_veredito_720">Reproduce 720p. Un 1080p de tasa alta puede detenerse a cargar.</string>
+    <string name="vel_veredito_lenta">Lenta para video. Acércate al router o usa la red de 5 GHz.</string>
+    <string name="vel_wifi">Wi-Fi</string>
+    <string name="vel_cabo">Cable</string>
+    <string name="vel_celular">Red celular</string>
+    <string name="vel_rede_de_casa">Red de casa</string>
+    <string name="vel_internet">Internet</string>
+    <string name="vel_medindo_resposta">Midiendo la respuesta</string>
+    <string name="vel_procurando">Buscando qué leer</string>
+    <string name="vel_lendo_do_servidor">Leyendo del servidor</string>
+    <string name="vel_lendo">Leyendo %1$s</string>
+    <string name="vel_leu">Leyó %1$s de %2$s</string>
+    <string name="vel_na_fila">En cola</string>
+    <string name="vel_nao_deu">No se pudo medir</string>
+    <string name="vel_sem_arquivo">No encontré un archivo lo bastante grande para medir. La prueba necesita un video de al menos 16 MB en el servidor.</string>
+    <string name="vel_nada_a_tempo">El servidor no envió nada a tiempo.</string>
+    <string name="vel_sem_resposta">El servidor no respondió. ¿Está encendido y en la misma red?</string>
+    <string name="vel_parou_no_meio">El servidor dejó de responder a mitad de la lectura.</string>
+    <string name="vel_lenta_demais">Demasiado lenta para medir: menos de 4 Mb/s, poco para video.</string>
+    <string name="vel_smb_convidado">La prueba de velocidad no puede entrar como invitado en este servidor. Agrégalo con usuario y contraseña para medir.</string>
+    <string name="vel_smb_sem_permissao">Este usuario no tiene permiso para leer los archivos grandes de este servidor.</string>
+    <string name="vel_rodape">La prueba lee un archivo real, igual que el reproductor al reproducir, y no escribe nada en el servidor. En SMB y WebDAV usa el archivo más grande que encuentre; en Jellyfin y Emby, la prueba de ancho de banda del propio servidor. La respuesta es el tiempo de ida y vuelta al servidor: cuanto menor, más rápido abre el video y se asienta la búsqueda.</string>
+    <string name="vel_parar">Detener</string>
+    <string name="vel_testar">Probar</string>
+    <string name="vel_testar_todos">Probar todos</string>
+    <string name="vel_pico">Pico</string>
+    <string name="vel_resposta">Respuesta</string>
+    <string name="vel_variacao">Variación</string>
+    <string name="vel_remux">Remux 4K</string>
+    <string name="vel_teste_do_servidor">la prueba de ancho de banda del servidor</string>
+    <plurals name="vel_quedas">
+        <item quantity="one">La lectura se cayó 1 vez y se rehízo: el video puede trabarse.</item>
+        <item quantity="other">La lectura se cayó %d veces y se rehízo: el video puede trabarse.</item>
+    </plurals>
+</resources>

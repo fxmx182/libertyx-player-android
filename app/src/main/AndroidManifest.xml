@@ -68,6 +68,12 @@
 
         <!-- O LibertyX Pro e as licenças. Aberta da biblioteca e do player. -->
         <activity
+            android:name=".library.FerramentasActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:theme="@style/Theme.LibertyX" />
+
+        <activity
             android:name=".pro.ProActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"

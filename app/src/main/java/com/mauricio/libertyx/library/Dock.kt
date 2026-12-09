@@ -80,11 +80,11 @@ sealed interface Aba {
  * O que a pessoa pôs na dock além de Início e Ajustes.
  *
  * Por padrão, nada: o Início já leva às pastas, e cada um escolhe o que quer a
- * um toque — o Jellyfin de casa, o Nextcloud, a busca. Cabem três: com Início
- * e Ajustes são cinco, o que a dock comporta sem apertar os rótulos.
+ * um toque — o Jellyfin de casa, o Nextcloud, a busca. Cabem quatro: com Início
+ * e Ajustes são seis, como no iPhone (desde 01/12/2026).
  */
 object DockEscolhida {
-    const val MAXIMO = 3
+    const val MAXIMO = 4
     private const val CHAVE = "libertyx.dock.v1"
 
     /** Sobe a cada mudança, para quem desenha a dock e os Ajustes se refazer. */

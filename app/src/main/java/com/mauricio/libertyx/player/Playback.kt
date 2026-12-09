@@ -33,6 +33,14 @@ object Playback {
 
     val current: MediaItem? get() = queue.getOrNull(index)
 
+    /**
+     * Mais um no fim da fila: o episódio seguinte que o servidor apontou
+     * quando a fila (a temporada, ou só o episódio do Continuar) acabou.
+     */
+    fun acrescentar(item: MediaItem) {
+        queue = queue + item
+    }
+
     /** Um vídeo aberto por outro app ("abrir com"), sem lista em volta. */
     fun single(item: MediaItem) {
         queue = listOf(item)

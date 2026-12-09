@@ -58,6 +58,9 @@ import com.mauricio.libertyx.rede.AvisoAoServidor
 import com.mauricio.libertyx.rede.ContasDeRede
 import com.mauricio.libertyx.rede.ServidorDeMidia
 import com.mauricio.libertyx.core.TimeFormat
+import com.mauricio.libertyx.core.RegistroDeErros
+import android.os.SystemClock
+import kotlinx.coroutines.async
 import com.mauricio.libertyx.core.resumeKey
 import com.mauricio.libertyx.databinding.ActivityPlayerBinding
 import org.videolan.libvlc.MediaPlayer
@@ -249,6 +252,7 @@ class PlayerActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        naTela = false
         // Ao fechar, o aviso ao servidor sai aqui, e não no onDestroy: esse
         // vem depois de a tela de trás já ter pedido o "Continuar" de novo.
         if (isFinishing && ::engine.isInitialized) encerrar(engine.currentTime)
@@ -257,7 +261,12 @@ class PlayerActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        naTela = true
         voltarDoSegundoPlano()
+        reabrirEm?.let { instante ->
+            reabrirEm = null
+            reabrirNoPonto(instante)
+        }
     }
 
     /** O filme passou para o serviço de áudio, e o player espera a volta. */
@@ -507,6 +516,8 @@ class PlayerActivity : Activity() {
                 pendingResume = null
                 engine.seek(alvo, precise = false)
             } else {
+                ultimoTempo = tempo
+                if (engine.duration > 0) ultimaDuracao = engine.duration
                 updateProgress(tempo)
                 atualizarPulo(tempo)
                 saveResumePoint(tempo)
@@ -526,7 +537,10 @@ class PlayerActivity : Activity() {
             if (estado == PlaybackState.Playing) R.drawable.ic_pause else R.drawable.ic_play
         )
         when (estado) {
-            is PlaybackState.Failed -> presentError(estado.message)
+            // Pausado em outro app ou com a rede piscando, a conexão do vídeo
+            // cai (o SMB, o servidor), e o VLC dá erro de leitura no meio do
+            // filme. Depois de já ter tocado, reabre no mesmo ponto.
+            is PlaybackState.Failed -> if (!reabrirSeALeituraCaiu()) presentError(estado.message)
             PlaybackState.Ended -> handlePlaybackEnded()
             PlaybackState.Paused -> aviso.andou(engine.currentTime, pausado = true)
             PlaybackState.Playing -> aviso.andou(engine.currentTime, pausado = false)
@@ -540,6 +554,9 @@ class PlayerActivity : Activity() {
         didPresentError = false
         lastSavedPosition = 0.0
         encerrado = false
+        ultimoTempo = 0.0
+        ultimaDuracao = 0.0
+        reabrirEm = null
         Historico.get(this).registrar(alvo)
 
         engine.load(alvo).onFailure {
@@ -548,6 +565,7 @@ class PlayerActivity : Activity() {
         }
         buscarLegendasAoLado(alvo)
         carregarSegmentos(alvo)
+        completarFila(alvo)
 
         // Retomar é pergunta, não regra: às vezes se quer rever o filme desde o
         // começo, e voltar sozinho ao meio obriga a desfazer na mão toda vez.
@@ -627,10 +645,24 @@ class PlayerActivity : Activity() {
         val origem = alvo.origin as? MediaOrigin.Midia ?: return
         val loja = ContasDeRede.get(this)
         val conta = loja.byId(origem.contaId) ?: return
+        ui.seekBar.marcas = emptyList()
         escopo.launch {
-            val lidos = ServidorDeMidia(conta, loja.segredo(conta)).segmentos(origem.itemId)
+            val servidor = ServidorDeMidia(conta, loja.segredo(conta))
+            val doServidor = async { servidor.segmentos(origem.itemId) }
+            val doArquivo = async { servidor.capitulos(origem.itemId) }
+            val lidos = doServidor.await()
+            val (capitulos, duracao) = doArquivo.await()
             if (item?.origin != alvo.origin) return@launch
-            segmentos = lidos.filter { it.tipo in setOf("Intro", "Outro", "Recap", "Preview") }
+            // Os risquinhos: onde começa cada capítulo (o primeiro, no zero, não).
+            if (duracao > 0) {
+                ui.seekBar.marcas = capitulos.map { it.inicio / duracao }.filter { it > 0.005 && it < 0.995 }
+            }
+            // As marcações do servidor (plugin) mandam; sem elas, os nomes dos capítulos.
+            val validos = lidos.filter { it.tipo in setOf("Intro", "Outro", "Recap", "Preview") }
+            segmentos = validos.ifEmpty { ServidorDeMidia.segmentosDosCapitulos(capitulos, duracao) }
+            if (segmentos.isNotEmpty()) {
+                RegistroDeErros.anotar("pulos: " + segmentos.joinToString { "${it.tipo} ${TimeFormat.clock(it.inicio)}–${TimeFormat.clock(it.fim)}" })
+            }
         }
     }
 
@@ -790,7 +822,98 @@ class PlayerActivity : Activity() {
         switchTo(Playback.index + 1)
     }
 
+    // MARK: - Queda da leitura
+
+    /** O último instante que o motor informou — depois do fim ele pode responder zero. */
+    private var ultimoTempo = 0.0
+    /** A última duração conhecida, pelo mesmo motivo. */
+    private var ultimaDuracao = 0.0
+    /** Entre o onResume e o onPause. */
+    private var naTela = false
+    /** A leitura caiu com o player fora da tela: reabre aqui quando ele voltar. */
+    private var reabrirEm: Double? = null
+    /** Reaberturas por queda da leitura: no máximo duas seguidas por vídeo. */
+    private var reaberturas: Triple<MediaOrigin, Long, Int>? = null
+
+    /**
+     * "Fim" longe do fim, ou erro depois de já ter tocado, num vídeo pela
+     * rede: foi a leitura que caiu (o servidor que fechou a conexão, o Wi-Fi
+     * que piscou), e o VLC chama isso de fim de arquivo. Tratar como fim
+     * marcava o episódio como visto e pulava para o próximo, e o erro mandava
+     * fechar o player; aqui ele reabre no mesmo ponto.
+     */
+    private fun reabrirSeALeituraCaiu(): Boolean {
+        val alvo = item ?: return false
+        if (alvo.origin is MediaOrigin.Local) return false
+        val duracao = maxOf(engine.duration, ultimaDuracao)
+        val instante = ultimoTempo
+        if (duracao <= 60 || instante <= 1 || instante >= duracao - 30) return false
+        val agora = SystemClock.uptimeMillis()
+        val antes = reaberturas
+        val vezes = if (antes != null && antes.first == alvo.origin && agora - antes.second < 120_000) antes.third + 1 else 1
+        if (vezes > 2) return false
+        reaberturas = Triple(alvo.origin, agora, vezes)
+        RegistroDeErros.problema(
+            "o vídeo parou em ${TimeFormat.clock(instante)} de ${TimeFormat.clock(duracao)}: a leitura caiu; reabrindo no mesmo ponto"
+        )
+        resume.save(instante, duracao, alvo.origin.resumeKey)
+        // Fora da tela, não: o vídeo seguiria tocando só o som sem ninguém pedir.
+        if (naTela || isInPip()) {
+            main.post { reabrirNoPonto(instante) }
+        } else {
+            reabrirEm = instante
+        }
+        return true
+    }
+
+    private fun reabrirNoPonto(instante: Double) {
+        val alvo = item ?: return
+        didPresentError = false
+        engine.load(alvo, instante).onFailure {
+            presentError(it.message ?: getString(R.string.erro_abrir_curto))
+            return
+        }
+        buscarLegendasAoLado(alvo)
+        engine.play()
+    }
+
+    /**
+     * Episódio do servidor no fim da fila: pergunta ao servidor qual vem
+     * depois e o põe na fila. A fila que chega ao player é só a temporada — ou
+     * só o episódio, aberto pelo "Continuar assistindo" —, e sem isto o
+     * "próximo" ficava apagado e o fim do episódio fechava o player. Numa
+     * biblioteca de pastas, o seguinte é o vizinho na mesma pasta.
+     */
+    private fun completarFila(alvo: MediaItem) {
+        val origem = alvo.origin as? MediaOrigin.Midia ?: return
+        if (isShuffling || Playback.index != Playback.queue.lastIndex) return
+        val loja = ContasDeRede.get(this)
+        val conta = loja.byId(origem.contaId) ?: return
+        escopo.launch {
+            val seguinte = try {
+                ServidorDeMidia(conta, loja.segredo(conta)).episodioSeguinte(origem.itemId)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                RegistroDeErros.problema("próximo do servidor: não deu para perguntar (${e.message})")
+                return@launch
+            }
+            if (seguinte == null) {
+                RegistroDeErros.anotar("próximo do servidor: nenhum depois deste")
+                return@launch
+            }
+            val novo = com.mauricio.libertyx.rede.paraTocar(conta, seguinte)
+            if (item?.origin != alvo.origin || Playback.index != Playback.queue.lastIndex ||
+                Playback.queue.any { it.origin == novo.origin }
+            ) return@launch
+            Playback.acrescentar(novo)
+            updateNavigation()
+            RegistroDeErros.anotar("próximo do servidor: ${novo.title}")
+        }
+    }
+
     private fun handlePlaybackEnded() {
+        if (reabrirSeALeituraCaiu()) return
         if (repeatMode == RepeatMode.ONE) {
             engine.seek(0.0, precise = false)
             engine.play()
