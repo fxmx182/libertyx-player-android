@@ -156,3 +156,14 @@ faixa de Android TV.
   Publicação gerenciada desligada → sai sozinha quando o Google aprovar (até ~7 dias).
   Pendente no console: faixa "Declare seu status de comerciante" (DSA/UE) — decisão
   do usuário.
+- **2026-12-08: atualização de produção recusada** ("Auto App Quality Guidelines:
+  App doesn't perform as expected — plays two audio tracks at the same time"). Causa:
+  a tela de vídeo (`PlayerActivity`) não pedia o foco de áudio e tocava por cima de
+  outros apps e do serviço do carro. Corrigido em 871581d (`FocoDeAudio`).
+- **2026-12-09: correção reenviada.** Pacotes novos celular 4924951 + TV 4924952
+  (`bundleLoja` de 871581d), nome "0.1.0 (871581d) — um som de cada vez", notas
+  pt-BR/en-US/es-419 novas. A Google exige a versão corrigida em TODAS as faixas
+  ativas: Produção (100%), Teste fechado - LibertyX, Teste fechado - Alpha (o
+  3916161 antigo tirado com "Remover app bundle") e Teste interno (sai na hora, sem
+  revisão). As 5 mudanças (3 versões + países) foram enviadas para revisão pela
+  Visão geral da publicação.
