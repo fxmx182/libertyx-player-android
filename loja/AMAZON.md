@@ -83,6 +83,12 @@ sem ela o build para.
   do revisor com o Jellyfin de demonstração (e o "Rate LibertyX"), 100% (rollout parcial só
   com 10 mil usuários). Aparelhos: 97 Fire TV / 12 tablets. Previsão: 30/11/2026 01:30 PST.
   O console agora é por "Release Tracks" (Fire OS / Vega OS).
+- **Enviado em 2026-12-15** (15/12 04:29 PST, com o OK do dono): APK1 FireTV 5018602 +
+  APK2 FireTablet 5018601 (commit 5f2326e: IPTV, teste de velocidade, capítulos, próximo do
+  servidor, reabrir quando a rede cai, foco de áudio, registro de erros). Versão nova pelo
+  menu da lista de apps › "Add Upcoming Version" (já vem com os APKs e as instruções da anterior;
+  o dono troca os APKs pelo Replace). Novidades nos 4 idiomas (texto em `dist/NOVIDADES.txt`);
+  rollout 100% (abaixo de 10 mil usuários não há escalonado). Previsão: 20/12/2026 04:30 PST.
 
 Instruções para o revisor (o campo estava **vazio** no console ao reabrir em 25/10 — o texto de 20/10 talvez nunca tenha sido salvo; agora salvo e conferido):
 
