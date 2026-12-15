@@ -186,7 +186,10 @@ class VlcEngine(private val context: Context, private val superficieDireta: Bool
 
     val currentTime: Double get() = alvoPendente?.tempo ?: tempoDoVlc
 
-    private val tempoDoVlc: Double get() = player.time / 1000.0
+    /** O VLC já foi liberado: perguntar a ele agora derruba o app. */
+    private var liberado = false
+
+    private val tempoDoVlc: Double get() = if (liberado) 0.0 else player.time / 1000.0
 
     /** Toda ida a um ponto passa por aqui, para o destino ficar registrado. */
     private fun irPara(alvo: Double, precise: Boolean) {
@@ -274,7 +277,7 @@ class VlcEngine(private val context: Context, private val superficieDireta: Bool
                 if (origem.uri.scheme != "http" && origem.uri.scheme != "https") return
                 { LeitorHttp(origem.uri) }
             }
-            is MediaOrigin.Local -> return
+            is MediaOrigin.Local, is MediaOrigin.Iptv -> return
         }
         val minha = geracaoDoTs
         medindoTs = true
@@ -390,7 +393,14 @@ class VlcEngine(private val context: Context, private val superficieDireta: Bool
         // Trocar de vídeo com o anterior tocando: sem parar antes, o VLC troca
         // a mídia por baixo do laço de leitura e a imagem do arquivo velho
         // continua alguns segundos por cima do novo.
-        runCatching { if (player.isPlaying) player.stop() }
+        //
+        // Canal de TV ao vivo para SEMPRE antes do próximo, tocando ou não:
+        // o provedor de IPTV conta conexões abertas, e a do canal anterior
+        // (ainda carregando) fazia o seguinte ficar preso esperando vaga.
+        // O stop do VLC 3 é síncrono — volta com a conexão já fechada.
+        runCatching {
+            if (player.isPlaying || origemAtual is MediaOrigin.Iptv || item.origin is MediaOrigin.Iptv) player.stop()
+        }
         closeDescriptor()
 
         var tocada: Uri? = null
@@ -411,6 +421,17 @@ class VlcEngine(private val context: Context, private val superficieDireta: Bool
             is MediaOrigin.WebDav, is MediaOrigin.Midia ->
                 Media(libVlc, (ContasDeRede.uriParaTocar(context, origem)
                     ?: error(Textos.get(R.string.erro_servidor_sumiu))).also { tocada = it })
+            is MediaOrigin.Iptv -> {
+                val uri = com.mauricio.libertyx.iptv.Iptv.url(context, origem)
+                    ?: error(Textos.get(R.string.iptv_erro_sem_endereco))
+                RegistroDeErros.anotar("iptv: ${uri.scheme}://${uri.host} " +
+                    if (com.mauricio.libertyx.iptv.Iptv.ehAoVivo(origem.item)) "(ao vivo)" else "(vídeo)")
+                Media(libVlc, uri).also { m ->
+                    // O User-Agent da conta, quando o provedor pede um.
+                    ContasDeRede.get(context).byId(origem.contaId)?.agenteIptv
+                        ?.let { m.addOption(":http-user-agent=$it") }
+                }
+            }
         }
 
         // Outro vídeo: a escolha de legenda do anterior não vale para ele. O
@@ -448,6 +469,7 @@ class VlcEngine(private val context: Context, private val superficieDireta: Bool
         is MediaOrigin.Smb -> "SMB"
         is MediaOrigin.WebDav -> "WebDAV"
         is MediaOrigin.Midia -> "Jellyfin/Emby"
+        is MediaOrigin.Iptv -> "IPTV"
     }
 
     private fun mediaForLocal(uri: Uri): Media {
@@ -479,6 +501,17 @@ class VlcEngine(private val context: Context, private val superficieDireta: Bool
     private fun configureBuffer(media: Media, origin: MediaOrigin) {
         when (origin) {
             is MediaOrigin.Local -> media.addOption(":file-caching=500")
+            // Canal ao vivo: dois segundos de fôlego e reconexão sozinha se o
+            // provedor fechar a conexão. Sem prefetch: num fluxo sem fim ele
+            // só atrasaria o começo.
+            is MediaOrigin.Iptv -> if (com.mauricio.libertyx.iptv.Iptv.ehAoVivo(origin.item)) {
+                media.addOption(":network-caching=2000")
+                media.addOption(":http-reconnect")
+            } else {
+                media.addOption(":network-caching=1500")
+                media.addOption(":prefetch-buffer-size=32768")
+                media.addOption(":prefetch-read-size=262144")
+            }
             else -> {
                 // Um segundo e meio, e não cinco.
                 //
@@ -888,7 +921,7 @@ class VlcEngine(private val context: Context, private val superficieDireta: Bool
                             SmbBrowser.credenciais(servidor, loja.password(servidor))
                     }
                 }
-                is MediaOrigin.WebDav, is MediaOrigin.Midia ->
+                is MediaOrigin.WebDav, is MediaOrigin.Midia, is MediaOrigin.Iptv ->
                     ContasDeRede.uriDeReproducao(context, origem)?.let { it to emptyList() }
             }
         } ?: return null
@@ -923,6 +956,10 @@ class VlcEngine(private val context: Context, private val superficieDireta: Bool
         noIndice { filaDoTs.shutdown() }
         runCatching { player.stop() }
         runCatching { player.detachViews() }
+        // Antes de liberar: o "parado" logo abaixo anota o tempo, e pedir o
+        // tempo a um VLC liberado fechava o app ao sair do player
+        // ("can't get VLCObject instance", visto em 09/12 e 15/12).
+        liberado = true
         runCatching { player.release() }
         // Solta o arquivo só depois de parar: fechar antes deixaria o VLC lendo
         // um descritor já inválido.

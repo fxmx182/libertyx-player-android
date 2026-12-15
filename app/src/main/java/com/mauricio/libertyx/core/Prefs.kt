@@ -155,6 +155,8 @@ class ResumeStore private constructor(context: Context) {
     @Synchronized
     fun save(position: Double, duration: Double, key: String) {
         if (!position.isFinite() || position <= 0) return
+        // Canal de TV ao vivo: não há onde parar.
+        if (key.startsWith("aovivo:")) return
         // Nos créditos já conta como visto: a marca sai, em vez de mudar.
         if (terminou(position, duration)) {
             if (marcas.remove(key) != null) persist()

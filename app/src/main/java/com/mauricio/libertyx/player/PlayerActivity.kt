@@ -49,6 +49,7 @@ import com.mauricio.libertyx.core.EscolhaDeFaixas
 import com.mauricio.libertyx.core.Historico
 import com.mauricio.libertyx.core.MediaItem
 import com.mauricio.libertyx.core.MediaOrigin
+import com.mauricio.libertyx.iptv.ehAoVivo
 import com.mauricio.libertyx.core.Pro
 import com.mauricio.libertyx.pro.ProActivity
 import com.mauricio.libertyx.core.Device
@@ -227,7 +228,7 @@ class PlayerActivity : Activity() {
         // pasta de rede, os recentes da biblioteca e o "abrir com" de outro
         // app. A porta fica no player para valer para todos.
         val daRede = atual.origin is MediaOrigin.Smb || atual.origin is MediaOrigin.WebDav ||
-            atual.origin is MediaOrigin.Midia ||
+            atual.origin is MediaOrigin.Midia || atual.origin is MediaOrigin.Iptv ||
             (atual.origin as? MediaOrigin.Remote)?.uri?.scheme.equals("smb", ignoreCase = true)
         if (daRede && !ProActivity.exigir(this, Pro.Recurso.REDE)) {
             finish()
@@ -540,7 +541,7 @@ class PlayerActivity : Activity() {
             // Pausado em outro app ou com a rede piscando, a conexão do vídeo
             // cai (o SMB, o servidor), e o VLC dá erro de leitura no meio do
             // filme. Depois de já ter tocado, reabre no mesmo ponto.
-            is PlaybackState.Failed -> if (!reabrirSeALeituraCaiu()) presentError(estado.message)
+            is PlaybackState.Failed -> if (!reabrirCanal() && !reabrirSeALeituraCaiu()) presentError(estado.message)
             PlaybackState.Ended -> handlePlaybackEnded()
             PlaybackState.Paused -> aviso.andou(engine.currentTime, pausado = true)
             PlaybackState.Playing -> aviso.andou(engine.currentTime, pausado = false)
@@ -559,10 +560,12 @@ class PlayerActivity : Activity() {
         reabrirEm = null
         Historico.get(this).registrar(alvo)
 
+        main.removeCallbacks(vigiaDoCanal)
         engine.load(alvo).onFailure {
             presentError(it.message ?: getString(R.string.erro_abrir_curto))
             return
         }
+        if (alvo.origin.ehAoVivo) main.postDelayed(vigiaDoCanal, PRAZO_DO_CANAL_MS)
         buscarLegendasAoLado(alvo)
         carregarSegmentos(alvo)
         completarFila(alvo)
@@ -866,6 +869,80 @@ class PlayerActivity : Activity() {
         return true
     }
 
+    /** Tentativas de abrir o canal atual: (item, desde quando, quantas). */
+    private var tentativasDoCanal: Triple<String, Long, Int>? = null
+
+    /**
+     * O canal não começou em [PRAZO_DO_CANAL_MS]: provedor de IPTV que ainda
+     * conta a conexão do canal anterior segura o seguinte, e uma nova
+     * tentativa costuma abrir na hora.
+     */
+    private val vigiaDoCanal = Runnable {
+        if (isFinishing || isDestroyed) return@Runnable
+        if (item?.origin?.ehAoVivo == true && ultimoTempo <= 0.0) {
+            RegistroDeErros.problema("iptv: o canal não começou em ${PRAZO_DO_CANAL_MS / 1000} s")
+            reabrirCanal()
+        }
+    }
+
+    /**
+     * Canal de TV que não abriu ou parou: confere o endereço do provedor
+     * (trocando para um reserva, se o principal não responde) e abre de novo.
+     * Até três vezes em dois minutos; depois, o aviso.
+     */
+    private fun reabrirCanal(): Boolean {
+        val alvo = item ?: return false
+        val origem = alvo.origin as? MediaOrigin.Iptv ?: return false
+        if (!origem.ehAoVivo) return false
+        val agora = SystemClock.uptimeMillis()
+        val antes = tentativasDoCanal
+        val mesma = antes != null && antes.first == origem.item && agora - antes.second < 120_000
+        val vezes = if (mesma) antes!!.third + 1 else 1
+        main.removeCallbacks(vigiaDoCanal)
+        if (vezes > 3) {
+            tentativasDoCanal = null
+            presentError(getString(R.string.iptv_canal_parou))
+            return true
+        }
+        tentativasDoCanal = Triple(origem.item, if (mesma) antes!!.second else agora, vezes)
+        RegistroDeErros.anotar("iptv: reabrindo o canal (tentativa $vezes de 3)")
+        showHud(getString(R.string.iptv_reconectando), null, null)
+        hideHudAfter(1500)
+        escopo.launch {
+            // Um respiro antes: o provedor ainda conta a conexão que caiu, e
+            // tentar no mesmo segundo só bate de novo no limite dele.
+            kotlinx.coroutines.delay(if (vezes == 1) 500L else 2_000L)
+            com.mauricio.libertyx.iptv.Iptv.garantirServidor(this@PlayerActivity, origem.contaId)
+            if (item?.origin != origem || isFinishing) return@launch
+            didPresentError = false
+            ultimoTempo = 0.0
+            engine.load(alvo).onFailure {
+                presentError(it.message ?: getString(R.string.erro_abrir_curto))
+                return@launch
+            }
+            engine.play()
+            main.postDelayed(vigiaDoCanal, PRAZO_DO_CANAL_MS)
+        }
+        return true
+    }
+
+    /**
+     * A lista de canais por cima do vídeo: o da vez marcado, o programa de
+     * agora ao lado do nome. Escolher troca de canal sem sair do player.
+     */
+    private fun mostrarCanais() {
+        val origem = item?.origin as? MediaOrigin.Iptv ?: return
+        val rotulos = com.mauricio.libertyx.iptv.CanaisNoPlayer.rotulos(this, origem.contaId, Playback.queue)
+        dialog()
+            .setTitle(getString(R.string.iptv_canais))
+            .setSingleChoiceItems(rotulos.toTypedArray(), Playback.index) { d, i ->
+                d.dismiss()
+                if (i != Playback.index) switchTo(i)
+            }
+            .setOnDismissListener { scheduleControlsHide() }
+            .show()
+    }
+
     private fun reabrirNoPonto(instante: Double) {
         val alvo = item ?: return
         didPresentError = false
@@ -913,6 +990,8 @@ class PlayerActivity : Activity() {
     }
 
     private fun handlePlaybackEnded() {
+        // Canal de TV não acaba: "fim" é o provedor que fechou a conexão.
+        if (reabrirCanal()) return
         if (reabrirSeALeituraCaiu()) return
         if (repeatMode == RepeatMode.ONE) {
             engine.seek(0.0, precise = false)
@@ -949,6 +1028,8 @@ class PlayerActivity : Activity() {
     }
 
     private fun updateNavigation() {
+        // TV ao vivo não tem velocidade: o atalho dela sai da ilha.
+        ui.btnSpeed.visibility = if (item?.origin?.ehAoVivo == true) View.GONE else View.VISIBLE
         ui.btnPrev.isEnabled = Playback.index > 0
         ui.btnNext.isEnabled = Playback.index + 1 < Playback.queue.size
         ui.btnPrev.alpha = if (ui.btnPrev.isEnabled) 1f else 0.35f
@@ -968,6 +1049,8 @@ class PlayerActivity : Activity() {
     }
 
     private fun jump(delta: Double) {
+        // Canal ao vivo não tem para onde pular.
+        if (item?.origin?.ehAoVivo == true) return
         val alvo = (engine.currentTime + delta).coerceIn(0.0, max(engine.duration, 0.0))
         mostrarSalto(delta)
         engine.seek(alvo, precise = false)
@@ -1220,6 +1303,9 @@ class PlayerActivity : Activity() {
             KeyEvent.KEYCODE_MEDIA_REWIND -> { jump(-30.0); return true }
             KeyEvent.KEYCODE_MEDIA_NEXT -> { goToNext(); return true }
             KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { goToPrevious(); return true }
+            // O canal + e − do controle da TV.
+            KeyEvent.KEYCODE_CHANNEL_UP -> { goToNext(); return true }
+            KeyEvent.KEYCODE_CHANNEL_DOWN -> { goToPrevious(); return true }
         }
 
         if (!isTv) return super.dispatchKeyEvent(event)
@@ -1781,6 +1867,8 @@ class PlayerActivity : Activity() {
      */
     private val toqueLongo = Runnable {
         if (engine.state != PlaybackState.Playing) return@Runnable
+        // TV ao vivo não acelera: não há o que adiantar.
+        if (item?.origin?.ehAoVivo == true) return@Runnable
         holdActive = true
         rateBeforeHold = engine.rate
         engine.rate = prefs.holdSpeed
@@ -2102,18 +2190,24 @@ class PlayerActivity : Activity() {
                 ) { ui.root.post { mostrarTamanhoDaLegenda() } }
             )
             add(Ferramenta(getString(R.string.t_proporcao), R.drawable.ic_aspect) { cycleAspect() })
-            add(
-                Ferramenta(
-                    getString(R.string.t_velocidade), R.drawable.ic_speed,
-                    aceso = playbackSpeed != 1f, noAnel = velocidadeEmTexto(playbackSpeed),
-                ) { showSpeedSheet() }
-            )
-            add(
-                Ferramenta(
-                    getString(R.string.t_acelerar_segurar), R.drawable.ic_speed,
-                    noAnel = velocidadeEmTexto(prefs.holdSpeed),
-                ) { showHoldSpeedSheet() }
-            )
+            val aoVivo = item?.origin?.ehAoVivo == true
+            // Na TV ao vivo, a lista de canais no lugar da velocidade.
+            if (aoVivo) {
+                add(Ferramenta(getString(R.string.iptv_canais), R.drawable.ic_canais) { ui.root.post { mostrarCanais() } })
+            } else {
+                add(
+                    Ferramenta(
+                        getString(R.string.t_velocidade), R.drawable.ic_speed,
+                        aceso = playbackSpeed != 1f, noAnel = velocidadeEmTexto(playbackSpeed),
+                    ) { showSpeedSheet() }
+                )
+                add(
+                    Ferramenta(
+                        getString(R.string.t_acelerar_segurar), R.drawable.ic_speed,
+                        noAnel = velocidadeEmTexto(prefs.holdSpeed),
+                    ) { showHoldSpeedSheet() }
+                )
+            }
             add(Ferramenta(getString(R.string.t_repetir), R.drawable.ic_repeat, aceso = repeatMode == RepeatMode.ONE) {
                 alternarRepeticao()
             })
@@ -2692,3 +2786,6 @@ class PlayerActivity : Activity() {
 
 /** Até onde o atraso da legenda vai, para cada lado, em segundos. */
 private const val ATRASO_MAXIMO = 30.0
+
+/** Quanto um canal de TV tem para começar antes de uma nova tentativa. */
+private const val PRAZO_DO_CANAL_MS = 12_000L

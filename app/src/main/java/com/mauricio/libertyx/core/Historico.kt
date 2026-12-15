@@ -78,6 +78,7 @@ class Historico private constructor(context: Context) {
             is MediaOrigin.Remote -> { put("tipo", "remoto"); put("uri", o.uri.toString()) }
             is MediaOrigin.WebDav -> { put("tipo", "webdav"); put("conta", o.contaId); put("caminho", o.caminho) }
             is MediaOrigin.Midia -> { put("tipo", "midia"); put("conta", o.contaId); put("item", o.itemId) }
+            is MediaOrigin.Iptv -> { put("tipo", "iptv"); put("conta", o.contaId); put("item", o.item) }
         }
     }
 
@@ -88,6 +89,7 @@ class Historico private constructor(context: Context) {
             "remoto" -> MediaOrigin.Remote(Uri.parse(o.getString("uri")))
             "webdav" -> MediaOrigin.WebDav(o.getString("conta"), o.getString("caminho"))
             "midia" -> MediaOrigin.Midia(o.getString("conta"), o.getString("item"))
+            "iptv" -> MediaOrigin.Iptv(o.getString("conta"), o.getString("item"))
             else -> return null
         }
         return MediaItem(

@@ -436,6 +436,7 @@ private fun IconeDoServidor(alvo: AlvoDeTeste, tamanho: Int) {
         when {
             alvo.smb != null -> Image(painterResource(R.drawable.logo_smb), null, Modifier.size((tamanho * 0.7f).dp))
             conta?.tipo == ContaDeRede.Tipo.JELLYFIN -> Image(painterResource(R.drawable.logo_jellyfin), null, Modifier.size((tamanho * 0.7f).dp))
+            conta?.tipo == ContaDeRede.Tipo.IPTV -> Image(painterResource(R.drawable.logo_iptv), null, Modifier.size((tamanho * 0.7f).dp))
             else -> Icon(Icons.Outlined.Cloud, null, tint = LabTheme.accent, modifier = Modifier.size((tamanho * 0.6f).dp))
         }
     }

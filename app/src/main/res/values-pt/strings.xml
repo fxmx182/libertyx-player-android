@@ -330,7 +330,7 @@
     <string name="aba_ajustes">Ajustes</string>
     <string name="webdav_nextcloud">WebDAV / Nextcloud</string>
     <string name="adicionar_webdav">Adicionar WebDAV</string>
-    <string name="servidores_sub">SMB, Jellyfin e Emby</string>
+    <string name="servidores_sub">SMB, Jellyfin, Emby e IPTV</string>
     <string name="webdav_sub">Nextcloud, ownCloud e outros</string>
     <string name="exibicao_sub">Grade ou lista, e a ordem</string>
     <string name="reproducao">Reprodução</string>

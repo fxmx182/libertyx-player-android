@@ -53,7 +53,7 @@ object LegendasAoLado {
                 is MediaOrigin.WebDav -> doWebDav(context, origem, destino)
                 is MediaOrigin.Midia -> doServidor(context, origem, destino)
                 // No aparelho o próprio VLC acha; por endereço solto não há pasta.
-                is MediaOrigin.Local, is MediaOrigin.Remote -> emptyList()
+                is MediaOrigin.Local, is MediaOrigin.Remote, is MediaOrigin.Iptv -> emptyList()
             }
         }.getOrDefault(emptyList())
     }

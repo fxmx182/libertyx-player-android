@@ -143,6 +143,9 @@ fun itensDaDock(): List<ItemDaDock> {
             is Aba.Conta -> contas.byId(aba.id)?.let { conta ->
                 if (conta.tipo == com.mauricio.libertyx.rede.ContaDeRede.Tipo.JELLYFIN) {
                     ItemDaDock(aba, conta.nome, imagem = R.drawable.logo_jellyfin)
+                } else if (conta.tipo == com.mauricio.libertyx.rede.ContaDeRede.Tipo.IPTV) {
+                    // A TV de antena, como no iPhone.
+                    ItemDaDock(aba, conta.nome, imagem = R.drawable.logo_iptv)
                 } else {
                     ItemDaDock(aba, conta.nome, Icons.Outlined.Cloud, Icons.Filled.Cloud)
                 }

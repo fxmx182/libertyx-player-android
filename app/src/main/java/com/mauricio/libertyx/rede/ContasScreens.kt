@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Tv
@@ -111,6 +112,7 @@ val ContaDeRede.Tipo.icone: ImageVector
         ContaDeRede.Tipo.WEBDAV -> Icons.Filled.Cloud
         ContaDeRede.Tipo.JELLYFIN -> Icons.Filled.VideoLibrary
         ContaDeRede.Tipo.EMBY -> Icons.Filled.Tv
+        ContaDeRede.Tipo.IPTV -> Icons.Filled.LiveTv
     }
 
 // MARK: Escolha do tipo
@@ -186,6 +188,9 @@ fun EscolhaDeTipoDeServidor(
                     OpcaoDeTipo(Icons.Filled.VideoLibrary, "Jellyfin") { onEscolher(ContaDeRede.Tipo.JELLYFIN) }
                     OpcaoDeTipo(Icons.Filled.Tv, "Emby") { onEscolher(ContaDeRede.Tipo.EMBY) }
                 }
+                if (grupo.mostra(ContaDeRede.Tipo.IPTV)) {
+                    OpcaoDeTipo(Icons.Filled.LiveTv, stringResource(R.string.tipo_iptv)) { onEscolher(ContaDeRede.Tipo.IPTV) }
+                }
             }
         },
         confirmButton = {},
@@ -227,6 +232,11 @@ fun EditorDeConta(
     /** Uma linha acima dos campos: por que o editor abriu sozinho. */
     aviso: String? = null,
 ) {
+    // IPTV tem formulário próprio: Xtream ou M3U, endereços reserva, guia.
+    if (tipo == ContaDeRede.Tipo.IPTV) {
+        com.mauricio.libertyx.iptv.EditorDeIptv(conta, onCancel = onCancel, onSalvo = onSalvo)
+        return
+    }
     val contexto = LocalContext.current
     val loja = remember { ContasDeRede.get(contexto) }
     val escopo = rememberCoroutineScope()
@@ -531,6 +541,10 @@ private data class Conteudo(
  */
 @Composable
 fun ContaScreen(conta: ContaDeRede, onBack: () -> Unit, abrir: ServidorDeMidia.Item? = null) {
+    if (conta.tipo == ContaDeRede.Tipo.IPTV) {
+        com.mauricio.libertyx.iptv.IptvScreen(conta, onBack)
+        return
+    }
     val contexto = LocalContext.current
     val loja = remember { ContasDeRede.get(contexto) }
     // Sem o token (ou a senha, no WebDAV com usuário) a conta não abre: em

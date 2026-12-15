@@ -30,16 +30,29 @@ data class ContaDeRede(
     val usuario: String = "",
     /** Jellyfin/Emby: o id do usuário no servidor, que vem do login. */
     val idNoServidor: String? = null,
+    /**
+     * IPTV (Xtream): os outros endereços do provedor, tentados na ordem
+     * quando o principal não responde.
+     */
+    val reservas: List<String> = emptyList(),
+    /** IPTV: o guia de programação (XMLTV) escolhido; `null` usa o do provedor. */
+    val guia: String? = null,
+    /** IPTV (Xtream): formato dos canais ao vivo, "ts" (padrão, `null`) ou "m3u8". */
+    val formato: String? = null,
+    /** IPTV: o User-Agent que o provedor pede; `null` usa o padrão. */
+    val agente: String? = null,
 ) {
     enum class Tipo(val nome: String) {
-        WEBDAV("WebDAV"), JELLYFIN("Jellyfin"), EMBY("Emby");
+        WEBDAV("WebDAV"), JELLYFIN("Jellyfin"), EMBY("Emby"), IPTV("IPTV");
 
         /**
          * Jellyfin e Emby são o mesmo servidor por dentro — o Jellyfin nasceu
          * de uma cópia do Emby — e falam a mesma API.
          */
-        val ehServidorDeMidia: Boolean get() = this != WEBDAV
+        val ehServidorDeMidia: Boolean get() = this == JELLYFIN || this == EMBY
     }
+
+    val agenteIptv: String? get() = agente?.trim()?.takeIf { it.isNotEmpty() }
 
     /** Sem o esquema: é o que importa para reconhecer o servidor na lista. */
     val enderecoCurto: String
@@ -48,6 +61,7 @@ data class ContaDeRede(
 
 class ContasDeRede private constructor(context: Context) {
 
+    private val app = context.applicationContext
     private val prefs = Prefs.get(context)
     private val cofre: SharedPreferences = abrirCofre(context)
 
@@ -66,6 +80,10 @@ class ContasDeRede private constructor(context: Context) {
                     endereco = o.getString("endereco"),
                     usuario = o.optString("usuario"),
                     idNoServidor = o.optString("idNoServidor").ifEmpty { null },
+                    reservas = o.optJSONArray("reservas")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty(),
+                    guia = o.optString("guia").ifEmpty { null },
+                    formato = o.optString("formato").ifEmpty { null },
+                    agente = o.optString("agente").ifEmpty { null },
                 )
             }
         }
@@ -88,6 +106,7 @@ class ContasDeRede private constructor(context: Context) {
         _contas.removeAll { it.id == conta.id }
         cofre.edit().remove(conta.id).apply()
         persistir()
+        if (conta.tipo == ContaDeRede.Tipo.IPTV) com.mauricio.libertyx.iptv.Iptv.esquecer(app, conta.id)
     }
 
     fun segredo(conta: ContaDeRede): String? = cofre.getString(conta.id, null)
@@ -99,6 +118,10 @@ class ContasDeRede private constructor(context: Context) {
                 put("id", c.id); put("tipo", c.tipo.name); put("nome", c.nome)
                 put("endereco", c.endereco); put("usuario", c.usuario)
                 put("idNoServidor", c.idNoServidor ?: "")
+                if (c.reservas.isNotEmpty()) put("reservas", JSONArray(c.reservas))
+                c.guia?.let { put("guia", it) }
+                c.formato?.let { put("formato", it) }
+                c.agente?.let { put("agente", it) }
             })
         }
         prefs.edit().putString(KEY, raiz.toString()).apply()
@@ -146,6 +169,7 @@ class ContasDeRede private constructor(context: Context) {
                     ?.let { WebDav(it, loja.segredo(it)).urlDeReproducao(origem.caminho) }
                 is MediaOrigin.Midia -> loja.byId(origem.contaId)
                     ?.let { ServidorDeMidia(it, loja.segredo(it)).urlDoVideo(origem.itemId) }
+                is MediaOrigin.Iptv -> com.mauricio.libertyx.iptv.Iptv.url(context, origem)
                 else -> null
             }
         }

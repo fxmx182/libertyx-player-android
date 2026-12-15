@@ -113,7 +113,7 @@ object Thumbnails {
                     ?.also { cache.put(item.id, it) }
                     ?: run { falharam += item.id; null }
             }
-            is MediaOrigin.Remote -> null
+            is MediaOrigin.Remote, is MediaOrigin.Iptv -> null
         }
     }
 

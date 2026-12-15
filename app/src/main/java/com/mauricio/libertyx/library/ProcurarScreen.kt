@@ -94,7 +94,7 @@ fun ProcurarScreen() {
         // ocuparia o servidor com buscas que ninguém vai ler.
         delay(450)
         val loja = ContasDeRede.get(contexto)
-        val contas = loja.contas.filter { it.tipo != ContaDeRede.Tipo.WEBDAV }
+        val contas = loja.contas.filter { it.tipo.ehServidorDeMidia }
         if (contas.isEmpty()) return@LaunchedEffect
         buscando = true
         remotos = contas.mapNotNull { conta ->

@@ -359,8 +359,11 @@ private fun SecaoDaDock() {
         smb.forEach { add(Triple(Aba.Smb(it.id), it.name, null to R.drawable.logo_smb)) }
         contas.forEach {
             val desenho: Pair<ImageVector?, Int?> =
-                if (it.tipo == com.mauricio.libertyx.rede.ContaDeRede.Tipo.JELLYFIN) null to R.drawable.logo_jellyfin
-                else Icons.Outlined.Cloud to null
+                when (it.tipo) {
+                    com.mauricio.libertyx.rede.ContaDeRede.Tipo.JELLYFIN -> null to R.drawable.logo_jellyfin
+                    com.mauricio.libertyx.rede.ContaDeRede.Tipo.IPTV -> null to R.drawable.logo_iptv
+                    else -> Icons.Outlined.Cloud to null
+                }
             add(Triple(Aba.Conta(it.id), it.nome, desenho))
         }
     }

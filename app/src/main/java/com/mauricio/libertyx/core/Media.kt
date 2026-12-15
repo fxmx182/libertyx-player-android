@@ -31,6 +31,13 @@ sealed interface MediaOrigin {
 
     /** Vídeo de um Jellyfin ou Emby, pelo id do item no servidor. */
     data class Midia(val contaId: String, val itemId: String) : MediaOrigin
+
+    /**
+     * Canal, filme ou episódio de uma conta IPTV. [item] é o id da lista
+     * (`live:…`, `movie:…`, `series:…`, `m3u:…`, `m3uv:…`); o endereço,
+     * que leva usuário e senha, é montado na hora de tocar.
+     */
+    data class Iptv(val contaId: String, val item: String) : MediaOrigin
 }
 
 /**
@@ -48,6 +55,10 @@ val MediaOrigin.resumeKey: String
         is MediaOrigin.Remote -> "url:$uri"
         is MediaOrigin.WebDav -> "webdav:$contaId$caminho"
         is MediaOrigin.Midia -> "midia:$contaId/$itemId"
+        // Canal ao vivo não tem onde parou: a chave começa com "aovivo:" e a
+        // retomada não guarda nada dela (ver ResumeStore.save).
+        is MediaOrigin.Iptv ->
+            (if (com.mauricio.libertyx.iptv.Iptv.ehAoVivo(item)) "aovivo:" else "iptv:") + "$contaId/$item"
     }
 
 /** Um item reproduzível, já resolvido para exibição. */

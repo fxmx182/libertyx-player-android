@@ -67,7 +67,7 @@ class AlvoDeTeste private constructor(val smb: SmbServer?, val conta: ContaDeRed
     companion object {
         fun todos(contexto: Context): List<AlvoDeTeste> =
             SmbServerStore.get(contexto).servers.map { AlvoDeTeste(it, null) } +
-                ContasDeRede.get(contexto).contas.map { AlvoDeTeste(null, it) }
+                ContasDeRede.get(contexto).contas.filter { it.tipo != ContaDeRede.Tipo.IPTV }.map { AlvoDeTeste(null, it) }
     }
 }
 
