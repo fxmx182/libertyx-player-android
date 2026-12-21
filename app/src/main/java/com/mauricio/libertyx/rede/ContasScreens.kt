@@ -515,7 +515,11 @@ private sealed interface Nivel {
     /** Jellyfin e Emby: a página de um filme ou episódio, da série, da pessoa, e os canais. */
     data class Video(override val nome: String, val item: ServidorDeMidia.Item) : Nivel
     /** [item]: a série como veio na lista, para a capa na pasta. */
-    data class Serie(override val nome: String, val id: String, val item: ServidorDeMidia.Item? = null) : Nivel
+    data class Serie(
+        override val nome: String, val id: String, val item: ServidorDeMidia.Item? = null,
+        /** Aberta por uma temporada (o "Adicionados" agrupa assim): a página já começa nela. */
+        val temporada: String? = null,
+    ) : Nivel
     data class Pessoa(override val nome: String, val pessoa: ServidorDeMidia.Pessoa) : Nivel
     data class Canais(override val nome: String) : Nivel
 }
@@ -524,6 +528,10 @@ private sealed interface Nivel {
 private fun nivelDe(item: ServidorDeMidia.Item): Nivel = when {
     item.ehVideo -> Nivel.Video(item.titulo, item)
     item.tipo == "Series" -> Nivel.Serie(item.nome, item.id, item)
+    // Temporada solta (o servidor agrupa os episódios novos nela): abre a
+    // página da série nessa temporada, com as outras nas abas. Como pasta,
+    // ela escondia as demais temporadas.
+    item.tipo == "Season" && item.serieId != null -> Nivel.Serie(item.serie ?: item.nome, item.serieId, temporada = item.id)
     else -> Nivel.Item(item.titulo, item)
 }
 
@@ -696,6 +704,7 @@ private fun ConteudoDaConta(conta: ContaDeRede, onBack: () -> Unit, abrir: Servi
                     )
                     atual is Nivel.Serie && servidorDaConta != null -> PaginaDaSerie(
                         conta, servidorDaConta, atual.id, atual.nome,
+                        temporadaInicial = atual.temporada,
                         onEpisodio = { pilha = pilha + Nivel.Video(it.titulo, it) },
                         onPessoa = { pilha = pilha + Nivel.Pessoa(it.nome, it) },
                     )

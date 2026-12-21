@@ -429,11 +429,11 @@ internal fun Cartaz(servidor: ServidorDeMidia, item: Item, onClick: (Item) -> Un
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            if (item.tipo == "Episode") item.serie ?: item.nome else item.nome,
+            if (item.tipo == "Episode") item.serie ?: item.nome else nomeDaCapa(item),
             color = LabTheme.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
-        item.ano?.let { Text(it.toString(), color = LabTheme.faint, fontSize = 11.sp) }
+        legendaDaCapa(item)?.let { Text(it, color = LabTheme.faint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 
@@ -491,10 +491,10 @@ internal fun CapaDePastaDoServidor(
         }
         Spacer(Modifier.height(7.dp))
         Text(
-            item.nome, color = LabTheme.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            nomeDaCapa(item), color = LabTheme.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
-        Text(item.ano?.toString() ?: " ", color = LabTheme.muted, fontSize = 11.sp, maxLines = 1)
+        Text(legendaDaCapa(item) ?: " ", color = LabTheme.muted, fontSize = 11.sp, maxLines = 1)
     }
 }
 
@@ -524,13 +524,19 @@ internal fun LinhaDePastaDoServidor(
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                item.nome, color = LabTheme.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                nomeDaCapa(item), color = LabTheme.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-            item.ano?.let { Text(it.toString(), color = LabTheme.muted, fontSize = 11.sp) }
+            legendaDaCapa(item)?.let { Text(it, color = LabTheme.muted, fontSize = 11.sp) }
         }
     }
 }
+
+/** Temporada solta (o "Adicionados" agrupa nela): o nome da série em cima, "Temporada 2" embaixo. */
+private fun nomeDaCapa(item: Item): String = if (item.tipo == "Season") item.serie ?: item.nome else item.nome
+
+private fun legendaDaCapa(item: Item): String? =
+    if (item.tipo == "Season" && item.serie != null) item.nome else item.ano?.toString()
 
 /**
  * A temporada quase nunca tem cena deitada própria, só o cartaz em pé — que

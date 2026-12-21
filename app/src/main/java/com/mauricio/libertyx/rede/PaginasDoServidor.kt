@@ -767,6 +767,7 @@ fun PaginaDaSerie(
     servidor: ServidorDeMidia,
     serieId: String,
     nome: String,
+    temporadaInicial: String? = null,
     onEpisodio: (Item) -> Unit,
     onPessoa: (ServidorDeMidia.Pessoa) -> Unit,
 ) {
@@ -779,7 +780,7 @@ fun PaginaDaSerie(
     var serie by remember(serieId) { mutableStateOf<Item?>(null) }
     var detalhes by remember(serieId) { mutableStateOf<ServidorDeMidia.Detalhes?>(null) }
     var temporadas by remember(serieId) { mutableStateOf<List<Item>>(emptyList()) }
-    var escolhida by remember(serieId) { mutableStateOf<String?>(null) }
+    var escolhida by remember(serieId) { mutableStateOf(temporadaInicial) }
     var episodios by remember(serieId) { mutableStateOf<List<Item>>(emptyList()) }
     var proximo by remember(serieId) { mutableStateOf<Item?>(null) }
     var erro by remember(serieId) { mutableStateOf<String?>(null) }
