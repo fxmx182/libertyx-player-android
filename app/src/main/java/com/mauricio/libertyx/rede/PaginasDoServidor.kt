@@ -113,7 +113,7 @@ private fun Cabeca(servidor: ServidorDeMidia, fundoDe: String, logoDe: String?) 
     // tela inteira e empurraria os botões para fora — lá vai até a metade.
     val tela = androidx.compose.ui.platform.LocalConfiguration.current
     val cheia = tela.screenWidthDp * 9f / 16f
-    val altura = minOf(cheia, tela.screenHeightDp * 0.5f)
+    val altura = minOf(cheia, tela.screenHeightDp * 0.56f)
     val tipos = listOf("Backdrop", "Thumb", "Primary")
     Box(Modifier.fillMaxWidth().height(altura.dp)) {
         if (altura >= cheia - 1f) {
@@ -139,19 +139,30 @@ private fun Cabeca(servidor: ServidorDeMidia, fundoDe: String, logoDe: String?) 
 }
 
 /**
- * O fundo numa tela deitada. Esticado à largura toda e cortado na metade da
- * altura, a imagem 16:9 perdia o alto e o pé — sobrava uma faixa do meio,
- * ampliada. Aqui ela vai inteira, em 16:9, no centro; dos lados, a mesma
- * imagem desfocada e escura preenche a faixa, e as bordas da do meio se
- * dissolvem nela.
+ * O fundo numa tela deitada (TV, tablet).
+ *
+ * Imagem deitada (o fundo do servidor) vai à largura toda, cortada só embaixo
+ * — o alto é onde ficam rostos e título, e o pé some no degradê. Antes ela ia
+ * inteira, em 16:9, no meio da faixa: na TV virava um retrato pequeno no centro.
+ *
+ * Imagem em pé (o servidor só tem o cartaz) não cabe deitada sem ampliar
+ * demais: vai inteira no centro, com ela mesma desfocada e escura dos lados.
  */
 @Composable
 private fun FundoDeitado(servidor: ServidorDeMidia, id: String, tipos: List<String>, largura: androidx.compose.ui.unit.Dp) {
-    val imagem by capaDoServidor(servidor, id, tipos, 1280)
+    val imagem by capaDoServidor(servidor, id, tipos, 1920)
     val pronta = imagem
     Box(Modifier.fillMaxSize().background(LabTheme.background), contentAlignment = Alignment.Center) {
         if (pronta == null) return@Box
         val bitmap = remember(pronta) { pronta.asImageBitmap() }
+        if (pronta.width >= pronta.height * 13 / 10) {
+            Image(
+                bitmap, null, Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                alignment = androidx.compose.ui.BiasAlignment(0f, -0.6f),
+            )
+            return@Box
+        }
         Image(
             bitmap, null,
             Modifier.fillMaxSize().blur(28.dp).graphicsLayer { alpha = 0.45f },

@@ -296,22 +296,26 @@ private fun Selo(texto: String) {
     )
 }
 
+/**
+ * "4K", "1080p"… pela largura também: filme em formato de cinema tem 3840×1600
+ * (ou 1920×800) — pela altura só, um 2160p virava "1080p".
+ */
+internal fun resolucao(largura: Int, altura: Int): String? = when {
+    largura <= 0 && altura <= 0 -> null
+    largura >= 3200 || altura >= 2000 -> "4K"
+    largura >= 1800 || altura >= 1000 -> "1080p"
+    largura >= 1200 || altura >= 700 -> "720p"
+    altura > 0 -> "${altura}p"
+    else -> null
+}
+
 /** CC, a resolução, o codec, o HDR, o som — lidos das faixas do arquivo. */
 private fun selos(d: ServidorDeMidia.Detalhes): List<String> {
     val video = d.faixas("Video").firstOrNull()
     val audio = d.faixas("Audio").let { a -> a.firstOrNull { it.padrao } ?: a.firstOrNull() }
     return buildList {
         if (d.faixas("Subtitle").isNotEmpty()) add("CC")
-        video?.altura?.takeIf { it > 0 }?.let {
-            add(
-                when {
-                    it >= 2000 -> "4K"
-                    it >= 1000 -> "1080p"
-                    it >= 700 -> "720p"
-                    else -> "${it}p"
-                }
-            )
-        }
+        video?.let { resolucao(it.largura, it.altura) }?.let(::add)
         video?.codec?.takeIf { it.isNotEmpty() }?.let { add(if (it.equals("hevc", true) || it.equals("h265", true)) "HEVC" else it.uppercase()) }
         video?.faixaDinamica?.takeIf { it.isNotEmpty() && !it.equals("SDR", true) }?.let {
             add(

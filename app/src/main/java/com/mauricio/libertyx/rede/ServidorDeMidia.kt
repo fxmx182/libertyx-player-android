@@ -11,6 +11,7 @@ import com.mauricio.libertyx.core.resumeKey
 import com.mauricio.libertyx.core.Textos
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -318,16 +319,22 @@ class ServidorDeMidia(private val conta: ContaDeRede, private val token: String?
             // Cancelada (a capa saiu da tela) não é "sem imagem": sobe, e a
             // próxima vez que ela aparecer tenta de novo.
             coroutineContext.ensureActive()
-            val resposta = runCatching {
+            fun pedir() = runCatching {
                 ContasDeRede.http.newCall(Request.Builder().url(url.toString()).build()).execute().use { r ->
                     r.code to (if (r.code == 200) r.body?.bytes() else null)
                 }
             }.getOrNull()
-            if (resposta == null) { caiu = true; continue }
+            // Caiu no caminho: tenta o mesmo tipo mais uma vez. Antes passava
+            // direto ao próximo, e um fundo que demorou virava o cartaz em pé
+            // (pequeno no meio da tela) — ou nada.
+            val resposta = pedir() ?: run { coroutineContext.ensureActive(); delay(600); pedir() }
+            if (resposta == null) { caiu = true; break }
             val (codigo, bytes) = resposta
             val imagem = bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
             if (imagem != null) return@withContext ImagemBaixada.Pronta(imagem)
-            if (codigo != 404) caiu = true
+            // 404 = o servidor não tem este tipo: segue para o próximo. Outro
+            // erro não diz nada sobre a imagem — não troca o fundo pelo cartaz.
+            if (codigo != 404) { caiu = true; break }
         }
         if (caiu) ImagemBaixada.Falhou else ImagemBaixada.NaoTem
     }
@@ -364,6 +371,7 @@ class ServidorDeMidia(private val conta: ContaDeRede, private val token: String?
         val tipo: String, val titulo: String, val indice: Int, val externo: Boolean, val padrao: Boolean,
         /** Para os selos da TV ("1080p", "HEVC", "DD+", "5.1"). */
         val codec: String = "", val altura: Int = 0, val canais: Int = 0, val faixaDinamica: String = "",
+        val largura: Int = 0,
     )
 
     /** O item de novo (o "visto" e onde parou podem ter mudado) e os detalhes dele. */
@@ -401,6 +409,7 @@ class ServidorDeMidia(private val conta: ContaDeRede, private val token: String?
                     padrao = f.optBoolean("IsDefault"),
                     codec = f.optString("Codec"),
                     altura = f.optInt("Height", 0),
+                    largura = f.optInt("Width", 0),
                     canais = f.optInt("Channels", 0),
                     faixaDinamica = f.optString("VideoRangeType").ifEmpty { f.optString("VideoRange") },
                 )

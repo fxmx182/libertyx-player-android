@@ -597,19 +597,28 @@ internal fun capaDoServidor(
     tipos: List<String>,
     largura: Int,
 ): androidx.compose.runtime.State<Bitmap?> {
-    val chave = "${servidor.contaId}/$id/${tipos.joinToString(",")}"
+    // A largura entra na chave: a capa pequena de uma faixa não serve de fundo da página.
+    val chave = "${servidor.contaId}/$id/${tipos.joinToString(",")}/$largura"
     return produceState(CapasDoServidor.cache.get(chave), chave) {
         if (value != null || chave in CapasDoServidor.falharam) return@produceState
-        when (val baixada = CapasDoServidor.limite.withPermit { servidor.baixarImagem(id, tipos, largura) }) {
-            is ServidorDeMidia.ImagemBaixada.Pronta -> {
-                CapasDoServidor.cache.put(chave, baixada.bitmap)
-                value = baixada.bitmap
+        // Caído no caminho tenta de novo aqui mesmo: o fundo de uma página
+        // ficava vazio até sair e voltar, porque nada a fazia pedir outra vez.
+        for (espera in longArrayOf(0, 2_000, 6_000)) {
+            if (espera > 0) kotlinx.coroutines.delay(espera)
+            when (val baixada = CapasDoServidor.limite.withPermit { servidor.baixarImagem(id, tipos, largura) }) {
+                is ServidorDeMidia.ImagemBaixada.Pronta -> {
+                    CapasDoServidor.cache.put(chave, baixada.bitmap)
+                    value = baixada.bitmap
+                    return@produceState
+                }
+                // Só o "não tem" é para sempre. Cancelado porque a capa saiu
+                // da tela sobe como exceção e tenta de novo quando ela voltar.
+                ServidorDeMidia.ImagemBaixada.NaoTem -> {
+                    CapasDoServidor.falharam += chave
+                    return@produceState
+                }
+                ServidorDeMidia.ImagemBaixada.Falhou -> {}
             }
-            // Só o "não tem" é para sempre. Caído no caminho — ou cancelado
-            // porque a capa saiu da tela — tenta de novo quando ela voltar;
-            // antes isso também marcava "sem imagem" até fechar o app.
-            ServidorDeMidia.ImagemBaixada.NaoTem -> CapasDoServidor.falharam += chave
-            ServidorDeMidia.ImagemBaixada.Falhou -> {}
         }
     }
 }
